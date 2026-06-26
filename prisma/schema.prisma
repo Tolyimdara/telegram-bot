@@ -1,0 +1,59 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// A Telegram group/supergroup the bot has been added to at some point.
+// isActive flips to false when the bot is removed/kicked, but the row
+// (and its history) is kept unless explicitly deleted via /removegroup.
+model Group {
+  id              Int        @id @default(autoincrement())
+  groupId         BigInt     @unique
+  groupTitle      String
+  groupUsername   String?
+  groupType       String
+  inviteLink      String?
+  memberCount     Int?
+  addedByUserId   BigInt?
+  addedByUsername String?
+  addedAt         DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
+  isActive        Boolean    @default(true)
+  isWhitelisted   Boolean    @default(false)
+  isBlacklisted   Boolean    @default(false)
+  events          EventLog[]
+
+  @@map("groups")
+}
+
+// A Telegram user the bot has observed (e.g. whoever added the bot to a
+// group, or whose role/membership changed inside a tracked group).
+model User {
+  id             Int      @id @default(autoincrement())
+  telegramUserId BigInt   @unique
+  username       String?
+  firstName      String?
+  lastName       String?
+  createdAt      DateTime @default(now())
+
+  @@map("users")
+}
+
+// Append-only audit trail of everything that happens to a group:
+// BOT_ADDED, BOT_REMOVED, GROUP_UPDATED, ADMIN_CHANGED, TITLE_CHANGED, ...
+model EventLog {
+  id          Int      @id @default(autoincrement())
+  groupId     BigInt
+  eventType   String
+  description String?
+  createdAt   DateTime @default(now())
+  group       Group    @relation(fields: [groupId], references: [groupId], onDelete: Cascade)
+
+  @@index([groupId])
+  @@index([eventType])
+  @@map("event_logs")
+}
